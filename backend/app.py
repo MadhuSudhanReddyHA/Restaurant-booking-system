@@ -7,11 +7,13 @@ from flask_jwt_extended import JWTManager
 
 from models import db
 from models.reservation import Reservation
+from models.restaurant import Restaurant
 from models.table import Table
 from models.user import User
 from routes.admin import admin_bp
 from routes.auth import auth_bp
 from routes.reservations import reservations_bp
+from routes.restaurants import restaurants_bp
 from routes.tables import tables_bp
 
 
@@ -49,6 +51,7 @@ def create_app():
     app.register_blueprint(tables_bp, url_prefix="/api/tables")
     app.register_blueprint(reservations_bp, url_prefix="/api/reservations")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
+    app.register_blueprint(restaurants_bp, url_prefix="/api/restaurants")
 
     @app.errorhandler(400)
     def bad_request(error):
@@ -85,24 +88,50 @@ def seed_database():
     customer = User(name="Test Customer", email="customer@test.com", role="customer")
     customer.set_password("test123")
 
-    tables = [
-        Table(table_number="T1", capacity=2, location="Window"),
-        Table(table_number="T2", capacity=2, location="Indoor"),
-        Table(table_number="T3", capacity=4, location="Indoor"),
-        Table(table_number="T4", capacity=4, location="Outdoor"),
-        Table(table_number="T5", capacity=6, location="Outdoor"),
-        Table(table_number="T6", capacity=6, location="Private"),
-        Table(table_number="T7", capacity=8, location="Family"),
+    db.session.add_all([admin, customer])
+    db.session.flush()
+
+    restaurants_data = [
+        {"name": "The Golden Spoon", "location": "Manhattan, NY"},
+        {"name": "Bella Italia", "location": "Brooklyn, NY"},
+        {"name": "Sakura Sushi", "location": "San Francisco, CA"},
+        {"name": "Le Bistro", "location": "Boston, MA"},
+        {"name": "Taco Fiesta", "location": "Austin, TX"},
+        {"name": "The Steakhouse", "location": "Chicago, IL"},
+        {"name": "Ocean Catch", "location": "Seattle, WA"},
+        {"name": "Curry House", "location": "Denver, CO"},
+        {"name": "Olive Garden", "location": "Atlanta, GA"},
+        {"name": "The Green Kitchen", "location": "Portland, OR"}
     ]
 
-    db.session.add_all([admin, customer, *tables])
+    restaurants = []
+    for r in restaurants_data:
+        restaurant = Restaurant(name=r["name"], location=r["location"])
+        db.session.add(restaurant)
+        restaurants.append(restaurant)
+    
+    db.session.flush()
+
+    all_tables = []
+    for r in restaurants:
+        prefix = "".join([w[0] for w in r.name.split() if w]).upper()[:3]
+        tables = [
+            Table(table_number=f"{prefix}-1", capacity=2, location="Window", restaurant_id=r.id),
+            Table(table_number=f"{prefix}-2", capacity=2, location="Indoor", restaurant_id=r.id),
+            Table(table_number=f"{prefix}-3", capacity=4, location="Indoor", restaurant_id=r.id),
+            Table(table_number=f"{prefix}-4", capacity=4, location="Outdoor", restaurant_id=r.id),
+            Table(table_number=f"{prefix}-5", capacity=6, location="Private", restaurant_id=r.id),
+        ]
+        db.session.add_all(tables)
+        all_tables.extend(tables)
+
     db.session.flush()
 
     today = date.today()
     sample_reservations = [
         Reservation(
             user_id=customer.id,
-            table_id=tables[0].id,
+            table_id=all_tables[0].id,
             reservation_date=today,
             reservation_time=datetime.strptime("18:00", "%H:%M").time(),
             guest_count=2,
@@ -111,7 +140,7 @@ def seed_database():
         ),
         Reservation(
             user_id=customer.id,
-            table_id=tables[2].id,
+            table_id=all_tables[2].id,
             reservation_date=today + timedelta(days=1),
             reservation_time=datetime.strptime("19:30", "%H:%M").time(),
             guest_count=4,
@@ -120,7 +149,7 @@ def seed_database():
         ),
         Reservation(
             user_id=customer.id,
-            table_id=tables[4].id,
+            table_id=all_tables[4].id,
             reservation_date=today + timedelta(days=3),
             reservation_time=datetime.strptime("20:00", "%H:%M").time(),
             guest_count=5,
@@ -128,7 +157,7 @@ def seed_database():
         ),
         Reservation(
             user_id=customer.id,
-            table_id=tables[1].id,
+            table_id=all_tables[1].id,
             reservation_date=today + timedelta(days=5),
             reservation_time=datetime.strptime("17:30", "%H:%M").time(),
             guest_count=2,
@@ -136,16 +165,17 @@ def seed_database():
         ),
         Reservation(
             user_id=customer.id,
-            table_id=tables[6].id,
+            table_id=all_tables[3].id,
             reservation_date=today + timedelta(days=7),
             reservation_time=datetime.strptime("18:45", "%H:%M").time(),
-            guest_count=7,
+            guest_count=4,
             status="confirmed",
             special_requests="High chair needed",
         ),
     ]
     db.session.add_all(sample_reservations)
     db.session.commit()
+
 
 
 app = create_app()

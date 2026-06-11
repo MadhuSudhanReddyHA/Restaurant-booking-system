@@ -27,15 +27,23 @@ def available_tables():
         reservation_time = parse_time(request.args.get("time") or request.args.get("reservation_time"))
         guest_count = int(request.args.get("guest_count", "0"))
         duration_minutes = int(request.args.get("duration_minutes", "90"))
+        restaurant_id = request.args.get("restaurant_id")
     except ValueError as exc:
         return error(str(exc))
 
     if guest_count <= 0:
         return error("guest_count must be greater than zero")
 
-    tables = Table.query.filter(
+    query = Table.query.filter(
         Table.is_active.is_(True), Table.capacity >= guest_count
-    ).order_by(Table.capacity.asc(), Table.table_number.asc()).all()
+    )
+    if restaurant_id:
+        try:
+            query = query.filter_by(restaurant_id=int(restaurant_id))
+        except ValueError:
+            return error("Invalid restaurant_id")
+
+    tables = query.order_by(Table.capacity.asc(), Table.table_number.asc()).all()
 
     available = [
         table.to_dict()
