@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
-  const [form, setForm] = useState({ email: 'customer@test.com', password: 'test123' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [message, setMessage] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -36,7 +36,6 @@ export default function LoginPage() {
           <input type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required />
         </label>
         <button className="button" type="submit">Login</button>
-        <p className="muted">Admin: admin@restaurant.com / admin123</p>
         <Link to="/register">Create customer account</Link>
       </form>
     </section>
