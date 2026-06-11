@@ -1,5 +1,5 @@
 import { Check, Clipboard, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { createReservation } from '../services/reservationService';
 import { getAvailableTables } from '../services/tableService';
@@ -7,7 +7,7 @@ import AvailabilityGrid from './AvailabilityGrid';
 
 const today = new Date().toISOString().slice(0, 10);
 
-export default function BookingForm() {
+export default function BookingForm({ selectedRestaurant }) {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     reservation_date: today,
@@ -22,10 +22,16 @@ export default function BookingForm() {
   const [loading, setLoading] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
 
+  useEffect(() => {
+    setTables([]);
+    setSelectedTable(null);
+    setStep(1);
+  }, [selectedRestaurant]);
+
   const summary = useMemo(() => {
     if (!selectedTable) return '';
-    return `Reservation #${confirmation?.id || 'new'} | ${form.reservation_date} ${form.reservation_time} | ${form.guest_count} guests | ${selectedTable.table_number}`;
-  }, [confirmation, form, selectedTable]);
+    return `Reservation #${confirmation?.id || 'new'} | ${selectedRestaurant?.name || 'Restaurant'} | ${form.reservation_date} ${form.reservation_time} | ${form.guest_count} guests | ${selectedTable.table_number}`;
+  }, [confirmation, form, selectedTable, selectedRestaurant]);
 
   const update = (event) => {
     const { name, value } = event.target;
@@ -34,11 +40,18 @@ export default function BookingForm() {
 
   const findTables = async (event) => {
     event?.preventDefault();
+    if (!selectedRestaurant) {
+      setMessage('Please select a restaurant first.');
+      return;
+    }
     setMessage('');
     setLoading(true);
     setSelectedTable(null);
     try {
-      const data = await getAvailableTables(form);
+      const data = await getAvailableTables({
+        ...form,
+        restaurant_id: selectedRestaurant.id
+      });
       setTables(data.tables);
       setStep(3);
     } catch (error) {
@@ -47,6 +60,7 @@ export default function BookingForm() {
       setLoading(false);
     }
   };
+
 
   const submitReservation = async () => {
     if (!selectedTable) {
@@ -101,7 +115,19 @@ export default function BookingForm() {
       {message && <div className="alert">{message}</div>}
 
       {step <= 2 && (
-        <form className="form-grid" onSubmit={findTables}>
+        <>
+          <div style={{ marginBottom: '0.25rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
+              {selectedRestaurant ? `Book at ${selectedRestaurant.name}` : 'Book a Table'}
+            </h2>
+            {selectedRestaurant && (
+              <p className="muted" style={{ margin: '0.25rem 0 0 0', fontSize: '0.88rem' }}>
+                {selectedRestaurant.location}
+              </p>
+            )}
+          </div>
+          <form className="form-grid" onSubmit={findTables} style={{ marginTop: '0.5rem' }}>
+
           <label>
             Date
             <input type="date" name="reservation_date" min={today} value={form.reservation_date} onChange={update} required />
@@ -127,6 +153,7 @@ export default function BookingForm() {
             {loading ? 'Checking...' : 'Find Tables'}
           </button>
         </form>
+        </>
       )}
 
       {step >= 3 && (
@@ -134,8 +161,9 @@ export default function BookingForm() {
           <div className="section-header">
             <div>
               <h2>Choose a table</h2>
-              <p>{form.reservation_date} at {form.reservation_time} for {form.guest_count} guests</p>
+              <p>{selectedRestaurant?.name} | {form.reservation_date} at {form.reservation_time} for {form.guest_count} guests</p>
             </div>
+
             <button className="button button-ghost" type="button" onClick={() => setStep(1)}>Change search</button>
           </div>
           <AvailabilityGrid tables={tables} selectedTableId={selectedTable?.id} onSelect={(table) => { setSelectedTable(table); setStep(4); }} />
